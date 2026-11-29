@@ -1,34 +1,50 @@
 #include "connectionhandler.hpp"
-#include "WiFi.h"
+#include "OThread.h"
 
-ConnectionHandler::ConnectionHandler(EEPROM &eeprom, Led &led)
-    : eeprom(eeprom), led(led) {}
+bool ConnectionHandler::setTLV(const char *TLV) {
+  size_t len = strlen(TLV);
+  if (len == 0 || (len % 2) != 0 ||
+      (len / 2) > OT_OPERATIONAL_DATASET_MAX_LENGTH) {
+    return false;
+  }
 
-void ConnectionHandler::startWifi() {
-  this->state = ConnectionState::CONNECTING;
-  this->led.setState(LedState::BREATHING);
-  this->led.setCycleSpeed(500);
+  otOperationalDatasetTlvs tlvs = {};
+  for (size_t i = 0; i < len / 2; i++) {
+    unsigned int byte;
+    if (sscanf(TLV + 2 * i, "%2x", &byte) != 1) {
+      return false;
+    }
+    tlvs.mTlvs[i] = (uint8_t)byte;
+  }
+  tlvs.mLength = len / 2;
 
-  char ssid[WIFI_SSID_SIZE];
-  char password[WIFI_PASSWORD_SIZE];
-  this->eeprom.getWifiCredentials(ssid, password);
+  otOperationalDataset d;
+  if (otDatasetParseTlvs(&tlvs, &d) != OT_ERROR_NONE) {
+    return false;
+  }
 
-  WiFi.begin(ssid, password);
+  dataset.clear();
+  if (d.mComponents.mIsNetworkNamePresent)
+    dataset.setNetworkName(d.mNetworkName.m8);
+  if (d.mComponents.mIsExtendedPanIdPresent)
+    dataset.setExtendedPanId(d.mExtendedPanId.m8);
+  if (d.mComponents.mIsNetworkKeyPresent)
+    dataset.setNetworkKey(d.mNetworkKey.m8);
+  if (d.mComponents.mIsChannelPresent)
+    dataset.setChannel(d.mChannel);
+  if (d.mComponents.mIsPanIdPresent)
+    dataset.setPanId(d.mPanId);
+
+  return true;
 }
 
-void ConnectionHandler::update() {
-  switch (this->state) {
-  case ConnectionState::DISCONNECTED:
-    break;
-  case ConnectionState::CONNECTING:
-    if (WiFi.status() == WL_CONNECTED) {
-      this->state = ConnectionState::CONNECTED;
-      this->led.setState(LedState::OFF);
-    }
-    break;
-  case ConnectionState::CONNECTED:
-    break;
-  case ConnectionState::PAIRING:
-    break;
-  }
+void ConnectionHandler::connect() {
+  openthread.begin(false);
+  openthread.commitDataSet(dataset);
+  openthread.networkInterfaceUp();
+  openthread.start();
+}
+
+ot_device_role_t ConnectionHandler::getRole() {
+  return openthread.otGetDeviceRole();
 }

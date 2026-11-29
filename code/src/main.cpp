@@ -1,62 +1,22 @@
-// #include "WiFi.h"
-#include "button.hpp"
+#include "coapserver.hpp"
 #include "connectionhandler.hpp"
-#include "eeprom.hpp"
-#include "led.hpp"
-#include "remote.hpp"
-// #include "webapi.hpp"
-#include "OThreadCLI.h"
+#include <Arduino.h>
 
-Led led(D2);
-Button button(D7);
-EEPROM eeprom(0x53);
-Remote remote(eeprom, led);
-ConnectionHandler connectionHandler(eeprom, led);
-// WebServer server(80);
-// WebAPI webAPI(server, remote);
+ConnectionHandler thread;
+CoAPServer server;
 
 void setup() {
-  OThread.begin();
   Serial.begin(115200);
-
-  if (!Wire.begin()) {
-    while (1) {
-      Serial.println("Failed to initialize I2C");
-      delay(1000);
-    }
+  thread.setTLV(
+      );
+  thread.connect();
+  while (thread.getRole() < OT_ROLE_CHILD) {
+    delay(500);
   }
-
-  if (!eeprom.begin()) {
-    while (1) {
-      Serial.println("Failed to initialize EEPROM");
-      delay(1000);
-    }
-  }
-
-  if (!remote.begin()) {
-    while (1) {
-      Serial.println("Failed to initialize Remote");
-      delay(1000);
-    }
-  }
-
-  button.setOnPress([]() {
-    led.setState(LedState::BREATHING);
-    led.setTimeout(5000);
-  });
-  button.setOnHold([]() {
-    led.setState(LedState::BLINKING);
-    led.setTimeout(5000);
-  }, 2000);
-
-  remote.loadSignals();
-  // connectionHandler.startWifi();
+  server.begin();
 }
 
 void loop() {
-  // connectionHandler.update();
-  led.update();
-  button.update();
-  remote.update();
-  // webAPI.update();
+  Serial.println(thread.getRole());
+  delay(5000);
 }

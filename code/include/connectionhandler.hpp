@@ -1,22 +1,13 @@
 #pragma once
-#include "eeprom.hpp"
-#include "led.hpp"
-
-enum class ConnectionState {
-  DISCONNECTED,
-  CONNECTING,
-  CONNECTED,
-  PAIRING,
-};
+#include "OThread.h"
 
 class ConnectionHandler {
 public:
-  ConnectionHandler(EEPROM &eeprom, Led &led);
-  void startWifi();
-  void update();
+  bool setTLV(const char* TLV);
+  void connect();
+  ot_device_role_t getRole();
 
 private:
-  ConnectionState state = ConnectionState::DISCONNECTED;
-  EEPROM &eeprom;
-  Led &led;
+  DataSet dataset;
+  OpenThread openthread;
 };
