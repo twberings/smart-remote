@@ -14,9 +14,12 @@ void setup() {
     delay(500);
   }
   server.begin();
+  Serial.println("Listening");
 }
 
 void loop() {
-  Serial.println(thread.getRole());
-  delay(5000);
+  if (server.isAvailable()) {
+    Serial.println(server.receive());
+  }
+  delay(10);
 }
